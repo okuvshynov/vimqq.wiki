@@ -1,4 +1,5 @@
 Let's build oneline horizon chart for tmux terminal status bar. Data collection part will be MacOS specific.
+let's focus on GPU load, as this is something we use for the LLM inference - but other metrics could be added as well.
 
 I have very little understanding of tmux extension building, but have quite some experience with horizon bar charts and getting metrics from Apple's `powermetrics`, so it's not exactly from scratch. 
 
@@ -140,3 +141,25 @@ Note: This script assumes that the `powermetrics` tool is installed and availabl
 </details>
 
 Copying the code as is, we can notice that it fails as powermetrics needs to run with sudo. It's better to run powermetrics only with sudo than entire script with sudo, so let's do that.
+
+Now it fails with a different error:
+
+```
+plistlib.InvalidFileException: Invalid file
+```
+
+Seems likely that powermetrics arguments are wrong. It's easier to check that manually (`man powermetrics`). Indeed, llama generated odd argument keys - key for format is `-f` not `-o`. 
+
+Let's change the powermetrics launch command to this:
+
+```
+['sudo', 'powermetrics', '-n', '1', '-f', 'plist']
+```
+
+Now the keys are wrong, but that's also easier to lookup yourself. We need to add `-s gpu_power` to get `gpu_idle`. Also it forgot to import json module, so let's fix that.
+
+Now, after visiting `http://studio.local:8000/metrics` we can see something like `{"gpu_usage": 0.31152100000000005}`.
+
+Let's land this, and get to the next step.
+
+https://github.com/okuvshynov/thor/commit/bcc34324af629813b38d8958b3e2eb828b7f0eb3
