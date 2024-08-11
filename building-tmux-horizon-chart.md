@@ -87,6 +87,7 @@ To get CPU/GPU utilization one needs to use powermetrics tool on MacOS.
 
 <details>
 <summary>Answer:</summary>
+
 12:56 You: @llama i need to create a script which would call powermetrics tool, parse its plist output and serve a formatted subset of it via http. I'd like to use some language/framework which would require as little setup as possible from users - preferable using something which is already shipped with MacOS
 
 12:56 llama: Given the constraints, I'd recommend using Python, which is already shipped with macOS. You can use the `subprocess` module to call the `powermetrics` tool, and the `plistlib` module to parse
@@ -131,15 +132,19 @@ def start_server():
 if __name__ == '__main__':
     start_server()
 ```
+
 This script uses the `powermetrics` tool to capture data, parses the plist output, and serves a JSON response with the extracted data via HTTP.
 
 To run the script, save it to a file (e.g., `powermetrics_server.py`) and execute it using Python:
+
 ```bash
 python powermetrics_server.py
 ```
+
 Then, open a web browser and navigate to `http://localhost:8000` to see the formatted data.
 
 Note: This script assumes that the `powermetrics` tool is installed and available on the system. If you encounter any issues, ensure that the tool is properly installed and configured.
+
 </details>
 
 Copying the code as is, we can notice that it fails as powermetrics needs to run with sudo. It's better to run powermetrics only with sudo than entire script with sudo, so let's do that.
@@ -177,11 +182,14 @@ Let's select current file and ask:
 ```
 
 This includes the selection as context - warmup is important here.
+Note that in provided context I manually added extra formatting - it was not part of the original message.
+
 <details>
 <summary>Answer:</summary>
 22:23 You: @llama Here's a code snippet:
 
 {{{ ...
+```
 import json
 import subprocess
 import plistlib
@@ -215,7 +223,7 @@ def start_server():
 
 if __name__ == '__main__':
     start_server()
-
+```
 }}}
 
 rather than querying powermetrics once, let's run it continously and collect gpu_usage from every measurement. service should return last N measurements, not just one
@@ -314,6 +322,34 @@ Let's ask for changes:
 
 <details>
 <summary>Answer:</summary>
+
+
+22:33 You: @llama Here's a code snippet:
+```
+{{{ ...
+def get_powermetrics_data():
+    output = subprocess.check_output(['sudo', 'powermetrics', '-n', '1', '-f', 'plist', '-s', 'gpu_power'])
+    return plistlib.loads(output)
+
+# Parse plist output and extract relevant data
+def parse_powermetrics_data(data):
+    return {'gpu_usage': 1.0 - data['gpu']['idle_ratio']}
+
+# Function to run powermetrics continuously and collect data
+def collect_data():
+    while True:
+        data = get_powermetrics_data()
+        parsed_data = parse_powermetrics_data(data)
+        with lock:
+            measurements.append(parsed_data)
+            if len(measurements) > MAX_MEASUREMENTS:
+                measurements.pop(0)
+        time.sleep(1)  # Wait for 1 second before collecting next measurement
+}}}
+```
+
+Rather than restarting powermetrics process every second, start it once without -n qualifier, so it runs indefinitely. Keep reading to some buffer until we receive '</plist>', after that parse the buffer
+content, skip the x00 separator and keep reading
 22:33 llama: Here's the modified code snippet that starts the `powermetrics` process once and reads from its output indefinitely:
 
 ```python
@@ -348,7 +384,7 @@ def get_powermetrics_data():
         data = plistlib.loads(buffer)
         parsed_data = parse_powermetrics_data(data)
 
-        # Skip the {vqq_message}x00 separator
+        # Skip the x00 separator
         process.stdout.read(1)
 
         # Append parsed data to measurements list
@@ -377,11 +413,9 @@ while True:
         print(measurements[-1])  # Print latest measurement
 ```
 
-In this modified code, we start the `powermetrics` process once and read from its output indefinitely. We use a buffer to accumulate the output until we receive the `</plist>` marker, at which point we pa
-rse the buffer content and extract the relevant data. We then skip the `{vqq_message}x00` separator and continue reading from the process output.
+In this modified code, we start the `powermetrics` process once and read from its output indefinitely. We use a buffer to accumulate the output until we receive the `</plist>` marker, at which point we parse the buffer content and extract the relevant data. We then skip the `x00` separator and continue reading from the process output.
 
-Note that we use a separate thread to run the `collect_data` function, which allows the main thread to continue doing other work while data collection is ongoing. We also use a lock to synchronize access
-to the `measurements` list, which is shared between the data collection thread and the main thread.
+Note that we use a separate thread to run the `collect_data` function, which allows the main thread to continue doing other work while data collection is ongoing. We also use a lock to synchronize access to the `measurements` list, which is shared between the data collection thread and the main thread.
 
 </details>
 
@@ -389,11 +423,43 @@ Note that here I selected only a few functions, not entire file, so it came up w
 There's a problem with parsing, as we might discard something useful after </plist>.
 
 ```
-:'<,'>QQ -ns @llama buffer might contain something after </plist> which will get erased. Let's load plist from buffer[:position_of_</plist>] and remove that part from buffer (but keep what might be after it f
-or next iteration)
+:'<,'>QQ -ns @llama buffer might contain something after </plist> which will get erased. Let's load plist from buffer[:position_of_</plist>] and remove that part from buffer (but keep what might be after it for next iteration)
 ```
 <details>
 <summary>Answer:</summary>
+22:50 You: @llama Here's a code snippet:
+
+```
+{{{ ...
+def collect_data():
+    # Start powermetrics process without -n qualifier
+    process = subprocess.Popen(['sudo', 'powermetrics', '-f', 'plist', '-s', 'gpu_power'], stdout=subprocess.PIPE)
+
+    buffer = b''
+    while True:
+        # Read from process output until we receive '</plist>'
+        while True:
+            chunk = process.stdout.read(128)
+            if not chunk:
+                break
+            buffer += chunk
+            if b'</plist>' in buffer:
+                break
+
+        # Parse plist output and extract relevant data
+        data = plistlib.loads(buffer)
+        parsed_data = parse_powermetrics_data(data)
+
+        # Append parsed data to measurements list
+        with lock:
+            measurements.append(parsed_data)
+            if len(measurements) > MAX_MEASUREMENTS:
+                measurements.pop(0)
+}}}
+```
+
+buffer might contain something after </plist> which will get erased. Let's load plist from buffer[:position_of_</plist>] and remove that part from buffer (but keep what might be after it for next iteration)
+
 22:50 llama: You're right, the current implementation would discard any data that comes after the `
 </plist>` tag, which might be part of the next plist output.
 
@@ -449,6 +515,22 @@ Now let's make tmux show the measurements in status line. We can just show them 
 ```
 <details>
 <summary>Answer:</summary>
+23:08 You: @llama Here's a code snippet:
+
+```
+{{{ ...
+# Define colors
+HELLO_FG="#[fg=colour231]" # White
+HELLO_BG="#[bg=colour16]"  # Black
+WORLD_FG="#[fg=colour40]"  # Green
+WORLD_BG="#[bg=colour232]" # Dark Gray
+
+# Output the formatted string
+echo "${HELLO_FG}${HELLO_BG}hello${WORLD_FG}${WORLD_BG} world"
+}}}
+```
+
+rather than printing hardcoded string, I'd like to output the result of http get request to localhost:8000/metrics
 23:08 llama: You can use the `curl` command to make an H
 TTP GET request to `localhost:8000/metrics` and then use
  the output in your formatted string. Here's an updated
@@ -493,6 +575,14 @@ to redraw the statusbar and call our script to get new measurements.
 ```
 <details>
 <summary>Answer:</summary>
+23:14 You: @llama Here's a code snippet:
+```
+{{{ ...
+set -g status-right '#(~/projects/thor/thor.sh)'
+}}}
+```
+
+I have this script to print in tmux status line. Is there a way to tel tmux to regenerate it every second?
 23:14 llama: You can use the `status-interval` option in tmux to achieve this. By d
 efault, tmux updates the status line every 15 seconds. You can set it to 1 second t
 o update the status line every second.
@@ -538,6 +628,7 @@ Let's do option (2) for now.
 
 <details>
 <summary>Answer:</summary>
+23:36 You: @llama create a python function which would plot a bar chart using unicode block characters (empty, lower 1/8, ..., full block) with the argument being a list of numbers in range 0...1
 23:36 llama: Here is a Python function that uses Unicode
  block characters to plot a bar chart:
 ```python
@@ -585,8 +676,8 @@ Note: This function uses Unicode characters, so it may n
 ot work correctly in all environments.
 </details>
 
-I'm not entirely sure where 10 * idea comes from, and why it decided to hardcode * 8.
-removing this, it works ok - best way to test it is to print it to stdout from server itself.
+I'm not entirely sure where `10 *` idea comes from, and why it decided to hardcode `* 8`.
+After removing this, it works ok - best way to test it is to print it to stdout from server itself.
 
 This, however, is monochrome and a little harder to read. Let's create color palette.
 
@@ -596,6 +687,7 @@ This, however, is monochrome and a little harder to read. Let's create color pal
 
 <details>
 <summary>Answer:</summary>
+23:45 You: @llama please give a list of 3 ANSI 256 colors, shades of green, from lighter to darker
 23:45 llama: Here are 3 ANSI 256 colors that are shades
 of green, ranging from lighter to darker:
 
@@ -614,24 +706,23 @@ colors = [231, 157, 40, 28]
 Now we need to generate a longer list of blocks
 
 ```
+:'<,'>QQ -ns @llama The result of this function would be a list of strings. For each of the 3 consecutive color pairs (e.g. (231, 157)) iterate over all blocks and append the [bg=color1][fg=color2]block to th
+e result. The formatting of fg and bg should be the one tmux would understand
+```
+
+<details>
+<summary>Answer:</summary>
 23:51 You: @llama Here's a code snippet:
 
+```
 {{{ ...
 def blocks():
     colors = [231, 157, 40, 28]
-    blocks = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█
-']
+    blocks = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
 }}}
-
-The result of this function would be a list of strings.
-For each of the 3 consecutive color pairs (e.g. (231, 15
-7)) iterate over all blocks and append the [bg=color1][f
-g=color2]block to the result. The formatting of fg and b
-g should be the one tmux would understand
 ```
-<details>
-<summary>Answer:</summary>
 
+The result of this function would be a list of strings. For each of the 3 consecutive color pairs (e.g. (231, 157)) iterate over all blocks and append the [bg=color1][fg=color2]block to the result. The formatting of fg and bg should be the one tmux would understand
 23:51 llama: Here's the completed function:
 
 ```python
@@ -666,7 +757,7 @@ This will print a list of strings, each representing a b
 lock with a specific foreground and background color.
 </details>
 
-This is not entirely correct tmux needs format of colourXYZ, not just XYZ.
+This is not entirely correct - tmux needs format of `colourXYZ`, not just `XYZ`.
 
 After fixing this we get something working
 
