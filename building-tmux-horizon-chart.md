@@ -22,6 +22,7 @@ First question:
 
 <details>
   <summary>The answer:</summary>
+12:36 You: @llama please write a tmux extension to display 'hello world' in the status bar, where 'hello' and 'world' are written with different fg and bg colors
 
 12:36 llama: To create a tmux extension that displays 'hello world' in the status bar with 'hello' and 'world' written in different foreground and background colors, you can follow these steps. This examp
 le assumes you have basic knowledge of tmux and its configuration.
@@ -81,12 +82,13 @@ https://github.com/okuvshynov/thor/commit/00d545defb5e713e7d5e3e994fccb67bc61fda
 To get CPU/GPU utilization one needs to use powermetrics tool on MacOS. 
 
 ```
-:Q -n @llama i need to create a script which would call powermetrics tool, parse its plist output and serve a formatted subset of it via http. I'd like to use some language/framework which would require as li
-ttle setup as possible from users - preferable using something which is already shipped with MacOS
+:Q -n @llama i need to create a script which would call powermetrics tool, parse its plist output and serve a formatted subset of it via http. I'd like to use some language/framework which would require as little setup as possible from users - preferable using something which is already shipped with MacOS
 ```
 
 <details>
 <summary>Answer:</summary>
+12:56 You: @llama i need to create a script which would call powermetrics tool, parse its plist output and serve a formatted subset of it via http. I'd like to use some language/framework which would require as little setup as possible from users - preferable using something which is already shipped with MacOS
+
 12:56 llama: Given the constraints, I'd recommend using Python, which is already shipped with macOS. You can use the `subprocess` module to call the `powermetrics` tool, and the `plistlib` module to parse
  the output. For serving the data via HTTP, you can use the `http.server` module.
 
@@ -177,6 +179,47 @@ Let's select current file and ask:
 This includes the selection as context - warmup is important here.
 <details>
 <summary>Answer:</summary>
+22:23 You: @llama Here's a code snippet:
+
+{{{ ...
+import json
+import subprocess
+import plistlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+# Call powermetrics tool and capture output
+def get_powermetrics_data():
+    output = subprocess.check_output(['sudo', 'powermetrics', '-n', '1', '-f', 'plist', '-s', 'gpu_power'])
+    return plistlib.loads(output)
+
+# Parse plist output and extract relevant data
+def parse_powermetrics_data(data):
+    return {'gpu_usage': 1.0 - data['gpu']['idle_ratio']}
+
+# HTTP request handler
+class PowerMetricsHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        data = get_powermetrics_data()
+        parsed_data = parse_powermetrics_data(data)
+        self.send_response(200)
+        self.send_header('Content-type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps(parsed_data).encode())
+
+# Start HTTP server
+def start_server():
+    server_address = ('', 8000)
+    httpd = HTTPServer(server_address, PowerMetricsHandler)
+    print('Starting httpd on port 8000...')
+    httpd.serve_forever()
+
+if __name__ == '__main__':
+    start_server()
+
+}}}
+
+rather than querying powermetrics once, let's run it continously and collect gpu_usage from every measurement. service should return last N measurements, not just one
+
 22:23 llama: Here's an updated version of the code that runs `powermetrics` continuously and collects GPU usage data from every measurement. The service returns the last N measurements.
 
 ```python
