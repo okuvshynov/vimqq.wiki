@@ -7,10 +7,10 @@ The goal is to check how much local llama with vimqq can help.
 
 ### setup
 
-* vimqq
+* vimqq 
 * llama.cpp server running
 * tmux
-* github repo: https://github.com/okuvshynov/thor (**t**mux **hor**izon)
+* the result will be in github repo: https://github.com/okuvshynov/thor (**t**mux **hor**izon)
 
 ### 1. hello world
 
