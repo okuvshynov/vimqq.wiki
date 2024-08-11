@@ -429,7 +429,7 @@ Note that we use a separate thread to run the `collect_data` function, which all
 </details>
 
 Note that here I selected only a few functions, not entire file, so it came up with different way to use the measurements, which we'll ignore.
-There's a problem with parsing, as we might discard something useful after </plist>. It is important to review the code we get from LLMs, that's why I don't like the idea of it typing directly in editor window - I'd rather copy/paste the parts I reviewed.
+There's a problem with parsing, as we might discard something useful after `</plist>`. It is important to review the code we get from LLMs, that's why I don't like the idea of it typing directly in editor window - I'd rather copy/paste the parts I reviewed.
 
 ```
 :'<,'>QQ -ns @llama buffer might contain something after </plist> which will get erased. Let's load plist from buffer[:position_of_</plist>] and remove that part from buffer (but keep what might be after it for next iteration)
@@ -540,6 +540,8 @@ echo "${HELLO_FG}${HELLO_BG}hello${WORLD_FG}${WORLD_BG} world"
 ```
 
 rather than printing hardcoded string, I'd like to output the result of http get request to localhost:8000/metrics
+
+
 23:08 llama: You can use the `curl` command to make an H
 TTP GET request to `localhost:8000/metrics` and then use
  the output in your formatted string. Here's an updated
@@ -576,8 +578,7 @@ le lines, you may need to modify the code to handle it c
 orrectly.
 </details>
 
-This looks good and easy. We also need to somehow tell tmux 
-to redraw the statusbar and call our script to get new measurements.
+This looks easy. We also need to somehow tell tmux to redraw the status bar and call our script to get new measurements.
 
 ```
 :'<,'>QQ -ns @llama I have this script to print in tmux status line. Is there a way to tel tmux to regenerate it every second?
@@ -592,6 +593,7 @@ set -g status-right '#(~/projects/thor/thor.sh)'
 ```
 
 I have this script to print in tmux status line. Is there a way to tel tmux to regenerate it every second?
+
 23:14 llama: You can use the `status-interval` option in tmux to achieve this. By d
 efault, tmux updates the status line every 15 seconds. You can set it to 1 second t
 o update the status line every second.
@@ -617,7 +619,7 @@ ur needs!
 
 </details>
 
-second option seems suspicious, but let's check it out - didn't work. First option worked well.
+Second option seems suspicious, but let's check it out - didn't work. First option worked well.
 
 Let's also reduce number of last measurements we return to 15 - we won't be able to draw much more anyway.
 
