@@ -483,4 +483,157 @@ https://github.com/okuvshynov/thor/commit/c7d5e54fbd195f9558a8e3f8b690e06b70fc67
 
 ### 5. Plotting chart
 
+We have 2 options:
+* return numbers and format them as chart in script run from tmux
+* format things as chart on server side and return already prepared string.
+
+Let's do option (2) for now.
+
+```
+:Q create a python function which would plot a bar chart using unicode block characters (empty, lower 1/8, ..., full block) with the argument being a list of numbers in range 0...1
+```
+
+<details>
+<summary>Answer:</summary>
+23:36 llama: Here is a Python function that uses Unicode
+ block characters to plot a bar chart:
+```python
+import sys
+
+def plot_bar_chart(values):
+    """
+    Plot a bar chart using Unicode block characters.
+
+    Args:
+        values (list): List of numbers in range 0...1
+
+    Returns:
+        None
+    """
+    blocks = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█
+']
+
+    for value in values:
+        if value < 0 or value > 1:
+            raise ValueError("Value must be in range 0..
+.1")
+
+        block_index = int(value * 8)
+        block = blocks[block_index]
+        print(f"{block * 10} ({value:.2f})")
+
+# Example usage:
+values = [0.1, 0.3, 0.5, 0.7, 0.9]
+plot_bar_chart(values)
+```
+This function takes a list of numbers in range 0...1 as
+input and prints a bar chart using Unicode block charact
+ers. The `blocks` list contains the Unicode characters f
+or empty, lower 1/8, ..., full block. The function calcu
+lates the index of the block character to use for each v
+alue by multiplying the value by 8 and taking the intege
+r part. The block character is then repeated 10 times to
+ create the bar.
+
+You can adjust the number of repetitions to change the w
+idth of the bars.
+
+Note: This function uses Unicode characters, so it may n
+ot work correctly in all environments.
+</details>
+
+I'm not entirely sure where 10 * idea comes from, and why it decided to hardcode * 8.
+removing this, it works ok - best way to test it is to print it to stdout from server itself.
+
+This, however, is monochrome and a little harder to read. Let's create color palette.
+
+```
+:Q -n @llama please give a list of 3 ANSI 256 colors, shades of green, from lighter to darker
+```
+
+<details>
+<summary>Answer:</summary>
+23:45 llama: Here are 3 ANSI 256 colors that are shades
+of green, ranging from lighter to darker:
+
+1. Light Green: `#C6F4D6` (ANSI 256 color code: 157)
+2. Medium Green: `#34C759` (ANSI 256 color code: 40)
+3. Dark Green: `#008000` (ANSI 256 color code: 28)
+
+Note: The ANSI 256 color codes can be used in terminals
+that support ANSI escape codes.
+</details>
+
+As we saw before in hello world section, white color is 231, so we can define our color palette as 
+
+colors = [231, 157, 40, 28]
+
+Now we need to generate a longer list of blocks
+
+```
+23:51 You: @llama Here's a code snippet:
+
+{{{ ...
+def blocks():
+    colors = [231, 157, 40, 28]
+    blocks = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█
+']
+}}}
+
+The result of this function would be a list of strings.
+For each of the 3 consecutive color pairs (e.g. (231, 15
+7)) iterate over all blocks and append the [bg=color1][f
+g=color2]block to the result. The formatting of fg and b
+g should be the one tmux would understand
+```
+<details>
+<summary>Answer:</summary>
+
+23:51 llama: Here's the completed function:
+
+```python
+def blocks():
+    colors = [231, 157, 40, 28]
+    blocks = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█
+']
+    result = []
+
+    for i in range(len(colors) - 1):
+        color1, color2 = colors[i], colors[i + 1]
+        for block in blocks:
+            result.append(f"#[fg={color2},bg={color1}]{b
+lock}")
+
+    return result
+```
+
+This function iterates over each pair of consecutive col
+ors, and for each pair, it iterates over each block. It
+then appends a string to the result list in the format t
+hat tmux understands, where `fg` is the foreground color
+ and `bg` is the background color.
+
+Example use case:
+
+```python
+print(blocks())
+```
+
+This will print a list of strings, each representing a b
+lock with a specific foreground and background color.
+</details>
+
+This is not entirely correct tmux needs format of colourXYZ, not just XYZ.
+
+After fixing this we get something working
+
+https://github.com/user-attachments/assets/4bf7b639-b1d5-476f-8360-b6698ef386ff
+
+Need to remove hello and test on more variable load.
+
+After testing we got 'IndexError: list index out of range' error on high load. 
+It happens because we get out of bounds for block selection for the 100% load. 
+It's easier to fix manually than ask for help.
+
+https://github.com/okuvshynov/thor/commit/fd66ac9a51b14ba5cd2ff14559cf2b2e84288a78
 
