@@ -5,7 +5,9 @@ I have no understanding of tmux extension building, but have quite some experien
 
 The goal is to check how much local llama with vimqq can help in the case of 'building something new'.
 
-See the chart in the bottom right corner as we utilize GPU - that's what we are going to build.
+Here's a sneak peak of both vimqq we'll be using and the chart of GPU utilization we are going to build.
+
+See the chart in the bottom right corner as GPU is being used for warmup queries as we select context/type question.
 
 https://github.com/user-attachments/assets/ab28df5c-01af-4678-ae60-c3a85a4a9a38
 
