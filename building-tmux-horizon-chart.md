@@ -397,7 +397,7 @@ Now visiting it from browser will get us something like
 
 https://github.com/okuvshynov/thor/commit/1116b9d8e278fdb45441ea9ceae9ac11ce554669
 
-4. Getting the data to tmux
+### 4. Getting the data to tmux
 
 Now let's make tmux show the measurements in status line. We can just show them as numbers first.
 
@@ -481,6 +481,6 @@ Let's also reduce number of last measurements we return to 15 - we won't be able
 
 https://github.com/okuvshynov/thor/commit/c7d5e54fbd195f9558a8e3f8b690e06b70fc672b
 
-5. Plotting chart
+### 5. Plotting chart
 
 
