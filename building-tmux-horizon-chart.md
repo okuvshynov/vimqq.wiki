@@ -11,7 +11,7 @@ See the chart in the bottom right corner as GPU is being used for warmup queries
 
 https://github.com/user-attachments/assets/ab28df5c-01af-4678-ae60-c3a85a4a9a38
 
-
+See that due to warmup we see the output of large llama70 model instantly.
 
 ### SetUp
 
