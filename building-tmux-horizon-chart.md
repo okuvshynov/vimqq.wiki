@@ -1,20 +1,22 @@
-Let's build oneline horizon chart for tmux terminal status bar. Data collection part will be MacOS specific.
-let's focus on GPU load, as this is something we use for the LLM inference - but other metrics could be added as well.
+Let's test how would vimqq help us and build one line horizon chart for tmux terminal status bar.
+Data collection part will be MacOS specific; let's focus on GPU load first, as this is something we use for the LLM inference.
 
-I have very little understanding of tmux extension building, but have quite some experience with horizon bar charts and getting metrics from Apple's `powermetrics`, so it's not exactly from scratch. 
+I have no understanding of tmux extension building, but have quite some experience with horizon bar charts and getting metrics from Apple's `powermetrics`, so it's not exactly from scratch. 
 
-The goal is to check how much local llama with vimqq can help. 
+The goal is to check how much local llama with vimqq can help in the case of 'building something new'.
 
-### setup
+### SetUp
 
-* vimqq 
-* llama.cpp server running
-* tmux
-* the result will be in github repo: https://github.com/okuvshynov/thor (**t**mux **hor**izon)
+* [vimqq](https://github.com/okuvshynov/vimqq/blob/main/doc/vimqq.txt#L62) with local model installed
+* [tmux](https://github.com/tmux/tmux) installed
 
-### 1. hello world
+the result will be in github repo: https://github.com/okuvshynov/thor (**t**mux **hor**izon)
 
-First question:
+All was done on Apple M2 Ultra running llama 3.1 70B instruct quantized to 8 bits.
+
+### 1. hello world in tmux
+
+First question we ask without any extra context:
 
 ```
 :Q @llama please write a tmux extension to display 'hello world' in the status bar, where 'hello' and 'world' are written with different fg and bg colors
@@ -67,10 +69,9 @@ Now, you should see 'hello world' in your tmux status bar, with 'hello' and 'wor
 **Note**: The color codes used (`colour231`, `colour16`, etc.) are examples and might not work as expected in all terminals or systems. tmux uses a limited color palette by default, but you can enable 256
 -color mode by adding `set -g default-terminal "screen-256color"` to your `~/.tmux.conf` if your terminal supports it.
 
-
 </details>
 
-Following these instructions, we got hello world in the bottom right corner:
+Following these instructions and saving the file in `thor.sh`, we got hello world in the bottom right corner:
 
 <img width="105" alt="Screenshot 2024-08-10 at 12 46 43 PM" src="https://github.com/user-attachments/assets/b07bce9c-d308-4ae4-b184-1f0a392de4c7">
 
@@ -79,7 +80,7 @@ https://github.com/okuvshynov/thor/commit/00d545defb5e713e7d5e3e994fccb67bc61fda
 
 ### 2. Setting up metrics endpoint
 
-To get CPU/GPU utilization one needs to use powermetrics tool on MacOS. 
+To get CPU/GPU utilization one needs to use powermetrics tool on MacOS. We use `-n` flag to create a new chat, not continue previous conversation.
 
 ```
 :Q -n @llama i need to create a script which would call powermetrics tool, parse its plist output and serve a formatted subset of it via http. I'd like to use some language/framework which would require as little setup as possible from users - preferable using something which is already shipped with MacOS
@@ -163,7 +164,7 @@ Let's change the powermetrics launch command to this:
 ['sudo', 'powermetrics', '-n', '1', '-f', 'plist']
 ```
 
-Now the keys are wrong, but that's also easier to lookup yourself. We need to add `-s gpu_power` to get `gpu_idle`. Also it forgot to import json module, so let's fix that.
+Now the keys are wrong, but that's also easier to lookup yourself. We need to add `-s gpu_power` to get `gpu_idle`. Also llama forgot to import json module, so let's fix that.
 
 Now, after visiting `http://studio.local:8000/metrics` we can see something like `{"gpu_usage": 0.31152100000000005}`.
 
@@ -175,14 +176,13 @@ https://github.com/okuvshynov/thor/commit/bcc34324af629813b38d8958b3e2eb828b7f0e
 
 Our current server is running powermetrics once every time request comes in. Instead, we should run it continuously, keep history and return last N measurements.
 
-Let's select current file and ask:
+Let's select entire file; with the [key mappings](https://github.com/okuvshynov/vimqq/blob/main/demo_config.vim#L22) like this we can press `\wn` and the following would happen - warmup request with the file context will be sent immediately and the vim command line will be prefilled with the right prefix `:'<,'>QQ -ns @llama `. As we type, the message will be also sent to llama.cpp server. Once we typed in the question and hit enter, we see output almost immediately, despite entire file in the context.
 
 ```
-:'<,'>QQ -ns @llama rather than querying powermetrics once, let's run it continously and collect gpu_usage from every measurement. service should return last N measurements, not just one
+:'<,'>QQ -ns @llama rather than querying powermetrics once, let's run it continuously and collect gpu_usage from every measurement. service should return last N measurements, not just one
 ```
 
-This includes the selection as context - warmup is important here.
-Note that in provided context I manually added extra formatting - it was not part of the original message.
+In messages transcripts below I manually added some formatting in my messages to make it easier to read here.
 
 <details>
 <summary>Answer:</summary>
@@ -307,14 +307,15 @@ class PowerMetricsHandler(BaseHTTPRequestHandler):
 </details>
 
 What we can note here:
-1. The code works as is and gets multiple measurements
-2. it's still not the same process running, we start powermetrics every second. 
+1. The code works as is and gets multiple measurements;
+2. it's still not the same process running, we start powermetrics every second;
 3. the output produced is array of dictionaries, while it would make more sense to have list as a value:
 
 ```
 [{"gpu_usage": 0.20791300000000001}, {"gpu_usage": 0.21097999999999995}, {"gpu_usage": 0.208499}, {"gpu_usage": 0.21284599999999998}]
 ```
-Let's ask for changes:
+
+Let's ask for changes - again, select the functions, press `\wn` and type in the question.
 
 ```
 :'<,'>QQ -ns @llama Rather than restarting powermetrics process every second, start it once without -n qualifier, so it runs indefinitely. Keep reading to some buffer until we receive '</plist>', after that parse the buffer content, skip the 0x00 separator and keep reading
@@ -420,7 +421,7 @@ Note that we use a separate thread to run the `collect_data` function, which all
 </details>
 
 Note that here I selected only a few functions, not entire file, so it came up with different way to use the measurements, which we'll ignore.
-There's a problem with parsing, as we might discard something useful after </plist>.
+There's a problem with parsing, as we might discard something useful after </plist>. It is important to review the code we get from LLMs, that's why I don't like the idea of it typing directly in editor window - I'd rather copy/paste the parts I reviewed.
 
 ```
 :'<,'>QQ -ns @llama buffer might contain something after </plist> which will get erased. Let's load plist from buffer[:position_of_</plist>] and remove that part from buffer (but keep what might be after it for next iteration)
@@ -497,7 +498,7 @@ def collect_data():
 ```
 </details>
 
-Now it worked once, but now we got `plistlib.InvalidFileException: Invalid file` error, which likely comes from 0x00 separator and newline powermetrics inserts between measurements. Let's just remove it manually. Also, let's add frequency to powermetrics call `-i 500` for 0.5s and just have a list of measurements, not list of dictionaries.
+Now it worked once, but now we got `plistlib.InvalidFileException: Invalid file` error, which likely comes from `0x00` separator and newlines `powermetrics` inserts between measurements. Let's just remove it manually. Also, let's add frequency to powermetrics call `-i 500` for 0.5s and just have a list of measurements, not list of dictionaries.
 
 Now visiting it from browser will get us something like
 ```
@@ -508,7 +509,7 @@ https://github.com/okuvshynov/thor/commit/1116b9d8e278fdb45441ea9ceae9ac11ce5546
 
 ### 4. Getting the data to tmux
 
-Now let's make tmux show the measurements in status line. We can just show them as numbers first.
+Now let's make tmux show the measurements in status line. We can just show them as numbers first. Let's go back to `thor.sh` file.
 
 ```
 :'<,'>QQ -ns @llama rather than printing hardcoded string, I'd like to output the result of http get request to localhost:8000/metrics
@@ -616,8 +617,8 @@ https://github.com/okuvshynov/thor/commit/c7d5e54fbd195f9558a8e3f8b690e06b70fc67
 
 ### 5. Plotting chart
 
-We have 2 options:
-* return numbers and format them as chart in script run from tmux
+We have at least 2 options:
+* return numbers and format them as chart in script run from tmux;
 * format things as chart on server side and return already prepared string.
 
 Let's do option (2) for now.
