@@ -81,7 +81,7 @@ Now, you should see 'hello world' in your tmux status bar, with 'hello' and 'wor
 
 Following these instructions and saving the file in `thor.sh`, we got hello world in the bottom right corner:
 
-<img width="105" alt="Screenshot 2024-08-10 at 12 46 43 PM" src="https://github.com/user-attachments/assets/b07bce9c-d308-4ae4-b184-1f0a392de4c7">
+<img width="1461" alt="Screenshot 2024-08-11 at 12 46 08 PM" src="https://github.com/user-attachments/assets/9935d969-a466-4305-80cd-12e3509e9cfe">
 
 Let's land this code and move on.
 https://github.com/okuvshynov/thor/commit/00d545defb5e713e7d5e3e994fccb67bc61fda1c
@@ -768,15 +768,15 @@ lock with a specific foreground and background color.
 
 This is not entirely correct - tmux needs format of `colourXYZ`, not just `XYZ`.
 
-After fixing this we get something working
+After fixing this we get it working, but need to fix two more things:
 
-https://github.com/user-attachments/assets/4bf7b639-b1d5-476f-8360-b6698ef386ff
+1. Need to remove hello and test on more variable load.
+2. After testing we got 'IndexError: list index out of range' error on high load. It happens because we get out of bounds for block selection for the 100% load. 
 
-Need to remove hello and test on more variable load.
-
-After testing we got 'IndexError: list index out of range' error on high load. 
-It happens because we get out of bounds for block selection for the 100% load. 
 It's easier to fix manually than ask for help.
+
+https://github.com/user-attachments/assets/ab28df5c-01af-4678-ae60-c3a85a4a9a38
+
 
 https://github.com/okuvshynov/thor/commit/fd66ac9a51b14ba5cd2ff14559cf2b2e84288a78
 
