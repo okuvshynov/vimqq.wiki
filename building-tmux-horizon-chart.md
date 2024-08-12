@@ -3,7 +3,13 @@ Data collection part will be MacOS specific; let's focus on GPU load first, as t
 
 I have no understanding of tmux extension building, but have quite some experience with horizon bar charts and getting metrics from Apple's `powermetrics`, so it's not exactly from scratch. 
 
-The goal is to check how much local llama with vimqq can help in the case of 'building something new'.
+There two goals:
+1) to check how much local llama with vimqq can help in the case of 'building something new'.
+2) compare mistral large and llama70B 
+
+Non goal:
+1) making the tool perfect
+2) making LLM write everything end to end - if I know well how to do something, I'll do it myself.
 
 Here's a sneak peak of both vimqq and the chart of GPU utilization we are going to build.
 
@@ -1294,5 +1300,94 @@ This is not correct; we need to use `switch-client` to bind key sequences.
 Llama 3 makes the same mistake.
 
 Had to do it manually.
+
+### 8. Adding memory
+
+Let's add memory usage. It's a little tricky to read this data and even understand what to include, but let's do the following:
+1. not use any third-party python tools like psutil
+2. on MacOS consider active + wired to be 'used' memory.
+3. parse output of vm_stat - get page_size, Pages active and Pages wired.
+
+Let's pass the example output as context.
+
+```
+:'<,'>QQ -ns @llama Please write a python function which would call vm_stat and parse its output. We need to return active (in bytes) and wired (in bytes)
+``` 
+
+<details>
+<summary>Llama3 70B</summary>
+12:05 You: @llama Here's a code snippet:
+
+{{{ ...
+% vm_stat
+Mach Virtual Memory Statistics: (page size of 16384 byte
+s)
+Pages free:                               96960.
+Pages active:                           9824742.
+Pages inactive:                          747660.
+Pages speculative:                      1629808.
+Pages throttled:                              0.
+Pages wired down:                        176305.
+Pages purgeable:                           1879.
+}}}
+
+Please write a python function which would call vm_stat
+and parse its output. We need to return active (in bytes
+) and wired (in bytes)
+
+12:05 llama: Here is a Python function that calls `vm_st
+at` and parses its output to return the active and wired
+ memory in bytes:
+```python
+import subprocess
+
+def get_vm_stat():
+    """
+    Call vm_stat and parse its output to return active a
+nd wired memory in bytes.
+    """
+    # Call vm_stat and capture its output
+    output = subprocess.check_output(['vm_stat']).decode
+('utf-8')
+
+    # Split the output into lines
+    lines = output.split('
+')
+
+    # Initialize variables to store active and wired mem
+ory
+    active_pages = 0
+    wired_pages = 0
+
+    # Iterate over the lines to find the active and wire
+d memory
+    for line in lines:
+        if 'Pages active:' in line:
+            active_pages = int(line.split(':')[-1].strip
+())
+        elif 'Pages wired down:' in line:
+            wired_pages = int(line.split(':')[-1].strip(
+))
+
+    # Calculate active and wired memory in bytes
+    page_size = 16384  # bytes
+    active_bytes = active_pages * page_size
+    wired_bytes = wired_pages * page_size
+
+    return active_bytes, wired_bytes
+
+# Example usage:
+active, wired = get_vm_stat()
+print(f'Active memory: {active} bytes')
+print(f'Wired memory: {wired} bytes')
+</details>
+
+Running as is, we get error parsing the '.': `ValueError: invalid literal for int() with base 10: '10130600.'`
+Showing this error to llama, it correctly identified that we need to `rstrip('.')`
+
+I manually added getting pagesize and total installed memory reading.
+
+https://github.com/okuvshynov/thor/commit/1135afdf8bc7f5d85ee8d2abf4c73620e22412e0
+
 
 
