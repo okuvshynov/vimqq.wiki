@@ -1107,6 +1107,7 @@ Mistral Large found the working solution on the first attempt:
 I need to rotate between 3 values 'gpu', 'ecpu' and 'pcp
 u' using environment variable. On first script execution
  we query for gpu, than for 'ecpu', etc
+
 10:38 mstrl:  To achieve the rotation between the values
  'gpu', 'ecpu', and 'pcpu' using an environment variable
 , you can use a file to store the current state and upda
@@ -1186,6 +1187,7 @@ After fixing this, we get rotation of 3 metrics. Now let's add override, so that
 I'd like to add an override file, if that file exists we
  just use the value from that file as 'current_state' an
 d do no rotation
+
 10:55 mstrl:  Certainly! You can add an override file ch
 eck at the beginning of your script. If the override fil
 e exists, you'll read the value from it and use that as
@@ -1264,6 +1266,7 @@ x and numbers after that. For example, I press ctrl+b h1
  and we write 'gpu' to /tmp/override.txt. I press ctrl+b
  h2 - we write cpu, I press ctrl+b h0 and we remove that
  file
+
 11:15 mstrl:  To achieve this in `tmux`, you can use the
  `bind-key` command to bind custom key sequences to shel
 l commands. Here's how you can set up the hotkeys as you
