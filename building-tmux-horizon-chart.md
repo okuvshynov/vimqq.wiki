@@ -5,7 +5,7 @@ I have no understanding of tmux extension building, but have quite some experien
 
 The goal is to check how much local llama with vimqq can help in the case of 'building something new'.
 
-Here's a sneak peak of both vimqq we'll be using and the chart of GPU utilization we are going to build.
+Here's a sneak peak of both vimqq and the chart of GPU utilization we are going to build.
 
 See the chart in the bottom right corner as GPU is being used for warmup queries as we select context/type question.
 
@@ -642,6 +642,7 @@ Let's do option (2) for now.
 23:36 You: @llama create a python function which would plot a bar chart using unicode block characters (empty, lower 1/8, ..., full block) with the argument being a list of numbers in range 0...1
 23:36 llama: Here is a Python function that uses Unicode
  block characters to plot a bar chart:
+
 ```python
 import sys
 
@@ -782,3 +783,226 @@ https://github.com/user-attachments/assets/ab28df5c-01af-4678-ae60-c3a85a4a9a38
 
 https://github.com/okuvshynov/thor/commit/fd66ac9a51b14ba5cd2ff14559cf2b2e84288a78
 
+6. Adding CPU usage by cluster
+
+Let's make our server return CPU metrics by cluster as well on different endpoints. Let's use entire file as context:
+
+```
+:'<,'>QQ -ns @llama I'd like to change this service to return CPU metrics as well. We need to: 1. change measurement to become a dictionary metric->list with keys 'gpu', 'e-cpu' (efficiency), 'p-cpu' (performance) 2. Change the powermetrics output parsing to get cpu idle by cluster. 3. change the endpoint - if the path is '/gpu' return gpu measurements, etc.
+```
+
+<details>
+<summary>Answer:</summary>
+09:03 You: @llama Here's a code snippet:
+
++--101 lines: ...----
+
+I'd like to change this service to return CPU metrics as well. We need to: 1. change measurement to become a dictionary metric->list with keys 'gpu', 'e-cpu' (efficiency), 'p-cpu' (performance) 2. Change the powermetrics output parsing to get cpu idle by cluster. 3. change the endpoint - if the path is '/gpu' ret
+urn gpu measurements, etc.
+09:03 llama: Here's the modified code:
+
+```python
+import subprocess
+import plistlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import threading
+import time
+
+# Configuration
+W_CHART = 15  # Maximum number of measurements to store
+
+# Global variables
+measurements = {'gpu': [], 'e-cpu': [], 'p-cpu': []}  # Dictionary to store measurements
+lock = threading.Lock()  # Lock to synchronize access to measurements
+
+def gen_blocks():
+    # shades of green
+    colors = [231, 157, 40, 28]
+    blocks = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
+    result = []
+
+    for i in range(len(colors) - 1):
+        color1, color2 = colors[i], colors[i + 1]
+        for block in blocks:
+            result.append(f"#[fg=colour{color2},bg=colour{color1}]{block}")
+
+    return result
+
+def plot_bar_chart(values, metric):
+    blocks = gen_blocks()
+
+    out = []
+
+    for value in values:
+        if value < 0 or value > 1:
+            raise ValueError("Value must be in range 0...1")
+
+        block_index = int(value * len(blocks))
+        block = blocks[min(block_index, len(blocks) - 1)]
+        out.append(block)
+    return f"{metric.upper()}:" + "".join(out)
+
+def collect_data():
+    # Start powermetrics process without -n qualifier
+    process = subprocess.Popen(['sudo', 'powermetrics', '-i', '500', '-f', 'plist', '-s', 'gpu_power,cpu_idle_by_cluster'], stdout=subprocess.PIPE)
+
+    buffer = b''
+    while True:
+        # Read from process output until we receive '</plist>'
+        while True:
+            chunk = process.stdout.read(128)
+            if not chunk:
+                break
+            buffer += chunk
+            plist_end_pos = buffer.find(b'</plist>')
+            if plist_end_pos != -1:
+                break
+
+        # Parse plist output and extract relevant data
+        plist_data = buffer[:plist_end_pos + len(b'</plist>')]
+        data = plistlib.loads(plist_data.strip(b'\x00'))
+        parsed_data = parse_powermetrics_data(data)
+
+        # Remove the parsed plist data from the buffer
+        buffer = buffer[plist_end_pos + len(b'</plist>'):]
+
+        # Append parsed data to measurements dictionary
+        with lock:
+            for metric, value in parsed_data.items():
+                measurements[metric].append(value)
+                if len(measurements[metric]) > W_CHART:
+                    measurements[metric].pop(0)
+
+def parse_powermetrics_data(data):
+    gpu_idle_ratio = 1.0 - data['gpu']['idle_ratio']
+    cpu_idle_by_cluster = data['cpu_idle_by_cluster']
+    e_cpu_idle_ratio = 1.0 - cpu_idle_by_cluster['E cluster idle ratio']
+    p_cpu_idle_ratio = 1.0 - cpu_idle_by_cluster['P cluster idle ratio']
+    return {'gpu': gpu_idle_ratio, 'e-cpu': e_cpu_idle_ratio, 'p-cpu': p_cpu_idle_ratio}
+
+# Start data collection in a separate thread
+def start_data_collection():
+    thread = threading.Thread(target=collect_data)
+    thread.daemon = True  # Set as daemon thread so it exits when main thread exits
+    thread.start()
+
+# HTTP request handler
+class PowerMetricsHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        metric = self.path.strip('/')
+        if metric not in measurements:
+            self.send_response(404)
+            self.end_headers()
+            self.wfile.write(b"Metric not found")
+            return
+
+        with lock:
+            data = measurements[metric][:]
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(plot_bar_chart(data, metric).encode())
+
+# Start HTTP server
+def start_server():
+    server_address = ('', 8000)
+    httpd = HTTPServer(server_address, PowerMetricsHandler)
+    print('Starting httpd on port 8000...')
+    httpd.serve_forever()
+
+if __name__ == '__main__':
+    start_data_collection()
+    start_server()
+```
+
+I've made the following changes:
+
+1. Changed the `measurements` variable to a dictionary with keys `'gpu'`, `'e-cpu'`, and `'p-cpu'`.
+2. Modified the `parse_powermetrics_data` function to extract CPU idle ratios by cluster and return a dictionary with the parsed data.
+3. Changed the `plot_bar_chart` function to take an additional `metric` parameter, which is used to determine the label for the chart.
+4. Modified the `PowerMetricsHandler` class to extract the metric from the URL path and return the corresponding data from the `measurements` dictionary.
+
+</details>
+
+This gets powermetrics part wrong - both the flags and the structure. We will have to look it up manually. Server changes are good though, so let's do that first.
+
+https://github.com/okuvshynov/thor/commit/6f50d6c14be447b75dd28cd66277d2471c20286c
+
+Now let's add cpu load per cluster type. I created a template for this function and asked llama to finish it - it didn't seem to know the powermetrics output structure
+
+```
+:'<,'>QQ -ns @llama I need to update idle and n_cpu per cluster type (efficiency or performance) and return the aggregated idle ratio (total_idle / total_n_cpu)
+```
+
+<details>
+<summary>Answer:</summary>
+
+10:00 You: @llama Here's a code snippet:
+
+{{{ ...
+def parse_powermetrics_data(data):
+    res = {'gpu': 1.0 - data['gpu']['idle_ratio']}
+    # we assume cluster name starts with E or P
+    for cluster in data['processor']['clusters']:
+        n_cpus = len(cluster['cpus'])
+        idle   = 0.0
+        for cpu in cluster['cpus']:
+            idle += cpu['idle_ratio']
+
+        if cluster['name'].startswith('E'):
+            # update efficiency stats
+        if cluster['name'].startswith('P'):
+            # update performance stats
+
+    res['ecpu'] =
+    res['pcpu'] =
+}}}
+
+I need to update idle and n_cpu per cluster type (efficiency or performance
+) and return the aggregated idle ratio (total_idle / total_n_cpu)
+10:00 llama: Here's the updated code snippet:
+
+```python
+def parse_powermetrics_data(data):
+    res = {'gpu': 1.0 - data['gpu']['idle_ratio']}
+    ecpu_idle = 0.0
+    ecpu_n_cpus = 0
+    pcpu_idle = 0.0
+    pcpu_n_cpus = 0
+
+    for cluster in data['processor']['clusters']:
+        n_cpus = len(cluster['cpus'])
+        idle   = 0.0
+        for cpu in cluster['cpus']:
+            idle += cpu['idle_ratio']
+
+        if cluster['name'].startswith('E'):
+            ecpu_idle += idle
+            ecpu_n_cpus += n_cpus
+        elif cluster['name'].startswith('P'):
+            pcpu_idle += idle
+            pcpu_n_cpus += n_cpus
+
+    res['ecpu'] = ecpu_idle / ecpu_n_cpus if ecpu_n_cpus > 0 else 0.0
+    res['pcpu'] = pcpu_idle / pcpu_n_cpus if pcpu_n_cpus > 0 else 0.0
+
+    return res
+```
+
+Here's what's changed:
+
+* I added four new variables to track the idle time and number of CPUs for
+efficiency (`ecpu_idle` and `ecpu_n_cpus`) and performance (`pcpu_idle` and
+ `pcpu_n_cpus`) clusters.
+* Inside the loop, I updated these variables based on the cluster type.
+* After the loop, I calculated the aggregated idle ratio for each cluster t
+ype by dividing the total idle time by the total number of CPUs. I also add
+ed a check to avoid division by zero.
+
+Note that I used the `elif` statement to check for the 'P' cluster type, as
+suming that a cluster name can only start with either 'E' or 'P'. If there
+are other cluster types, you may need to modify the logic accordingly.
+</details>
+
+This looks ok. I needed to make a few smaller updates which were easier to do yourself.
+
+https://github.com/okuvshynov/thor/commit/18d1c11d015b5664cd4405c28a0bd41ccc81de11
