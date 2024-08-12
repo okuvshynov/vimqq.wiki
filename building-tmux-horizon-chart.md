@@ -21,6 +21,7 @@ See that due to warmup we see the output of large llama70 model instantly.
 the result will be in github repo: https://github.com/okuvshynov/thor (**t**mux **hor**izon)
 
 All was done on Apple M2 Ultra running llama 3.1 70B instruct quantized to 8 bits.
+I'm also trying to rerun the questions with mistral large model, so I'll be updating some of the answers later
 
 ### 1. hello world in tmux
 
@@ -1006,3 +1007,292 @@ are other cluster types, you may need to modify the logic accordingly.
 This looks ok. I needed to make a few smaller updates which were easier to do yourself.
 
 https://github.com/okuvshynov/thor/commit/18d1c11d015b5664cd4405c28a0bd41ccc81de11
+
+### 7. displaying CPU and GPU
+
+We can do the following: 
+1. by default rotate between three metrics we report now
+2. set up some hotkeys to 'override' one of the metrics optionally, e.g. always show GPU.
+
+```
+:'<,'>QQ -ns @llama I need to rotate between 3 values 'gpu', 'ecpu' and 'pcpu' using environment variable. On first script execution we query for gpu, than for 'ecpu', etc
+```
+
+<details>
+<summary>Llama3.1 70B Q8</summary>
+10:20 You: @llama Here's a code snippet:
+
+{{{ ...
+#!/bin/bash
+
+GPU=$(curl -s http://localhost:8000/gpu/)
+echo "${GPU}"
+}}}
+
+I need to rotate between 3 values 'gpu', 'ecpu' and 'pcpu' using environmen
+t variable. On first script execution we query for gpu, than for 'ecpu', et
+c
+10:20 llama: You can achieve this by using a environment variable to keep t
+rack of the current value and rotating it on each execution. Here's an upda
+ted code snippet:
+
+```bash
+#!/bin/bash
+
+# Set the possible values
+VALUES=("gpu" "ecpu" "pcpu")
+
+# Get the current value from the environment variable, default to the first
+ value
+CURRENT_VALUE=${ROTATE_VALUE:-${VALUES[0]}}
+
+# Update the environment variable for the next execution
+NEXT_VALUE=${VALUES[$((${VALUES[@]/$CURRENT_VALUE} + 1)) % ${#VALUES[@]} ]}
+export ROTATE_VALUE=$NEXT_VALUE
+
+# Query the current value
+GPU=$(curl -s http://localhost:8000/$CURRENT_VALUE/)
+echo "${GPU}"
+```
+
+Here's how it works:
+
+1. We define the possible values in the `VALUES` array.
+2. We get the current value from the `ROTATE_VALUE` environment variable, d
+efaulting to the first value in the array if it's not set.
+3. We calculate the next value by finding the index of the current value in
+ the array, adding 1, and taking the modulus of the length of the array to
+wrap around to the start.
+4. We update the `ROTATE_VALUE` environment variable with the next value.
+5. We query the current value using `curl`.
+
+Note that this assumes that the `ROTATE_VALUE` environment variable is not
+set initially. If you want to persist the value across script executions, y
+ou can add `export ROTATE_VALUE` to your shell configuration file (e.g., `~
+/.bashrc`) or use a file to store the value.
+
+Example use case:
+
+```bash
+$ ./script.sh
+gpu
+
+$ ./script.sh
+ecpu
+
+$ ./script.sh
+pcpu
+
+$ ./script.sh
+gpu
+```
+</details>
+
+This didn't quite work, I was getting error: `line 10: ecpu pcpu + 1: syntax error in expression (error token is "pcpu + 1")` asking llama to fix it was not successful.
+
+Mistral Large found the working solution on the first attempt:
+
+<details>
+<summary>Mistral Large</summary>
+10:38 You: @mstrl Here's a code snippet:
+
++--  6 lines: ...---------------------------------------
+
+I need to rotate between 3 values 'gpu', 'ecpu' and 'pcp
+u' using environment variable. On first script execution
+ we query for gpu, than for 'ecpu', etc
+10:38 mstrl:  To achieve the rotation between the values
+ 'gpu', 'ecpu', and 'pcpu' using an environment variable
+, you can use a file to store the current state and upda
+te it on each execution. Here's an example of how you ca
+n modify your script to accomplish this:
+1. Create a file to store the current state.
+2. Read the current state from the file.
+3. Update the state to the next value in the sequence.
+4. Write the updated state back to the file.
+5. Use the current state to query the appropriate URL.
+Here's the modified script:
+```bash
+#!/bin/bash
+# File to store the current state
+STATE_FILE="state.txt"
+# Possible values to rotate between
+VALUES=("gpu" "ecpu" "pcpu")
+# Read the current state from the file
+if [ -f "$STATE_FILE" ]; then
+  CURRENT_STATE=$(cat "$STATE_FILE")
+else
+  CURRENT_STATE="gpu"
+fi
+# Find the index of the current state in the array
+CURRENT_INDEX=-1
+for i in "${!VALUES[@]}"; do
+  if [ "${VALUES[$i]}" == "$CURRENT_STATE" ]; then
+    CURRENT_INDEX=$i
+    break
+  fi
+done
+# Calculate the next state index
+NEXT_INDEX=$(( (CURRENT_INDEX + 1) % ${#VALUES[@]} ))
+NEXT_STATE=${VALUES[$NEXT_INDEX]}
+# Write the next state back to the file
+echo "$NEXT_STATE" > "$STATE_FILE"
+# Query the appropriate URL based on the current state
+URL="http://localhost:8000/${CURRENT_STATE}/"
+GPU=$(curl -s "$URL")
+echo "${GPU}"
+```
+### Explanation:
+1. **STATE_FILE**: This variable holds the name of the f
+ile where the current state is stored.
+2. **VALUES**: This array contains the values to rotate
+between.
+3. **Reading the current state**: The script checks if t
+he state file exists. If it does, it reads the current s
+tate from the file. If not, it defaults to 'gpu'.
+4. **Finding the current index**: The script finds the i
+ndex of the current state in the `VALUES` array.
+5. **Calculating the next state**: The script calculates
+ the index of the next state using modulo arithmetic to
+wrap around the array.
+6. **Writing the next state**: The script writes the nex
+t state back to the state file.
+7. **Querying the URL**: The script constructs the URL b
+ased on the current state and queries it using `curl`.
+This script will rotate between 'gpu', 'ecpu', and 'pcpu
+' on each execution, querying the appropriate URL based
+on the current state.
+</details>
+
+This works right away, but we can notice we made a server side error - we return idle, not load.
+After fixing this, we get rotation of 3 metrics. Now let's add override, so that we can set, for example, 'always show GPU'.
+
+```
+:'<,'>QQ -ns @mstrl I'd like to add an override file, if that file exists we just use the value from that file as 'current_state' and do no rotation
+```
+
+<details>
+<summary>Mistral Large</summary>
+10:55 You: @mstrl Here's a code snippet:
+
++-- 30 lines: ...---------------------------------------
+
+I'd like to add an override file, if that file exists we
+ just use the value from that file as 'current_state' an
+d do no rotation
+10:55 mstrl:  Certainly! You can add an override file ch
+eck at the beginning of your script. If the override fil
+e exists, you'll read the value from it and use that as
+the `CURRENT_STATE`. If the override file does not exist
+, you'll proceed with the existing logic to read from th
+e state file and rotate the values.
+Here's the modified script:
+```bash
+#!/bin/bash
+# File to store the current state
+STATE_FILE="thor_state.txt"
+# File to override the current state
+OVERRIDE_FILE="thor_override.txt"
+# Possible values to rotate between
+VALUES=("gpu" "ecpu" "pcpu")
+# Check if the override file exists
+if [ -f "$OVERRIDE_FILE" ]; then
+  CURRENT_STATE=$(cat "$OVERRIDE_FILE")
+else
+  # Read the current state from the state file
+  if [ -f "$STATE_FILE" ]; then
+    CURRENT_STATE=$(cat "$STATE_FILE")
+  else
+    CURRENT_STATE="gpu"
+  fi
+  # Find the index of the current state in the array
+  CURRENT_INDEX=-1
+  for i in "${!VALUES[@]}"; do
+    if [ "${VALUES[$i]}" == "$CURRENT_STATE" ]; then
+      CURRENT_INDEX=$i
+      break
+    fi
+  done
+  # Calculate the next state index
+  NEXT_INDEX=$(( (CURRENT_INDEX + 1) % ${#VALUES[@]} ))
+  NEXT_STATE=${VALUES[$NEXT_INDEX]}
+  # Write the next state back to the file
+  echo "$NEXT_STATE" > "$STATE_FILE"
+fi
+# Query the appropriate URL based on the current state
+URL="http://localhost:8000/${CURRENT_STATE}/"
+GPU=$(curl -s "$URL")
+echo "${GPU}"
+```
+In this modified script:
+1. An `OVERRIDE_FILE` variable is added to specify the p
+ath to the override file.
+2. The script first checks if the override file exists.
+If it does, it reads the value from the override file an
+d sets it as the `CURRENT_STATE`.
+3. If the override file does not exist, the script proce
+eds with the existing logic to read from the state file
+and rotate the values.
+4. The URL is queried based on the `CURRENT_STATE`, whic
+h could be from the override file or the rotated state.
+This way, if the override file exists, its value will be
+ used directly, and no rotation will occur. If the overr
+ide file does not exist, the script will continue to rot
+ate the values as before.
+</details>
+
+Also works at first attempt.
+
+Now let's define some hotkey to write the string to the override file from tmux.
+
+```
+:Q -n @mstrl I'd like to set tmux hotkeys to write some string to tmp file. We need to use ctrl+b + h prefix and numbers after that. For example, I press ctrl+b h1 and we write 'gpu' to /tmp/override.txt. I press ctrl+b h2 - we write cpu, I press ctrl+b h
+0 and we remove that file
+```
+
+<details>
+<summary>Mistral large</summary>
+11:15 You: @mstrl I'd like to set tmux hotkeys to write
+some string to tmp file. We need to use ctrl+b + h prefi
+x and numbers after that. For example, I press ctrl+b h1
+ and we write 'gpu' to /tmp/override.txt. I press ctrl+b
+ h2 - we write cpu, I press ctrl+b h0 and we remove that
+ file
+11:15 mstrl:  To achieve this in `tmux`, you can use the
+ `bind-key` command to bind custom key sequences to shel
+l commands. Here's how you can set up the hotkeys as you
+ described:
+1. Open your `tmux` configuration file. This is usually
+located at `~/.tmux.conf`.
+2. Add the following lines to your `~/.tmux.conf` file:
+```sh
+# Bind Ctrl+b h1 to write 'gpu' to /tmp/override.txt
+bind-key -T prefix h1 run-shell "echo 'gpu' > /tmp/overr
+ide.txt"
+# Bind Ctrl+b h2 to write 'cpu' to /tmp/override.txt
+bind-key -T prefix h2 run-shell "echo 'cpu' > /tmp/overr
+ide.txt"
+# Bind Ctrl+b h0 to remove /tmp/override.txt
+bind-key -T prefix h0 run-shell "rm -f /tmp/override.txt
+"
+```
+3. Save the file and reload your `tmux` configuration by
+ running the following command in your terminal:
+```sh
+tmux source-file ~/.tmux.conf
+```
+Now, you should be able to use the following key sequenc
+es in `tmux`:
+- `Ctrl+b h1` to write 'gpu' to `/tmp/override.txt`
+- `Ctrl+b h2` to write 'cpu' to `/tmp/override.txt`
+- `Ctrl+b h0` to remove `/tmp/override.txt`
+These bindings will execute the specified shell commands
+ when you press the corresponding key sequences.
+</details>
+
+This is not correct; we need to use `switch-client` to bind key sequences.
+Llama 3 makes the same mistake.
+
+Had to do it manually.
+
+
