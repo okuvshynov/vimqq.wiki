@@ -1408,5 +1408,129 @@ I manually added getting pagesize and total installed memory reading.
 
 https://github.com/okuvshynov/thor/commit/1135afdf8bc7f5d85ee8d2abf4c73620e22412e0
 
+### 9. Adding numeric output
 
+Let's also add a number showing something like '94%' for the last data point.
+
+```
+:'<,'>QQ -ns @llama For the last measurement translate it to percentages and append to the returned value. Show it as integer 0..100, pad it so it is always 4 characters (100%).
+```
+
+<details>
+<summary>Llama 3 70B</summary>
+13:08 You: @llama Here's a code snippet:
+
++-- 15 lines: ...---------------------------------------
+
+For the last measurement translate it to percentages and
+ append to the returned value. Show it as integer 0..100
+, pad it so it is always 4 characters (100%).
+13:08 llama: Here's the modified code snippet:
+
+```python
+def plot_bar_chart(values, metric):
+    """
+    Generate a bar chart representation of the given val
+ues.
+
+    Args:
+        values (list): List of values to plot, each in t
+he range 0...1.
+        metric (str): Metric name to display.
+
+    Returns:
+        str: Bar chart representation with the last valu
+e as a percentage.
+    """
+    blocks = gen_blocks()
+
+    out = []
+
+    for i, value in enumerate(values):
+        if value < 0 or value > 1:
+            raise ValueError("Value must be in range 0..
+.1")
+
+        block_index = int(value * len(blocks))
+        block = blocks[min(block_index, len(blocks) - 1)
+]
+        out.append(block)
+
+        # For the last measurement, translate it to a pe
+rcentage and append
+        if i == len(values) - 1:
+            percentage = int(value * 100)
+            out.append(f" ({percentage:03d}%)")
+
+    return f"{metric.upper()}:" + "".join(out)
+```
+
+Here's an explanation of the changes:
+
+* I added a check to see if we're processing the last va
+lue in the `values` list using `enumerate`.
+* If it's the last value, I calculate the percentage by
+multiplying the value by 100 and converting it to an int
+eger.
+* I use the `:03d` format specifier to pad the percentag
+e with leading zeros, ensuring it's always 4 characters
+wide (e.g., "100%").
+* I append the percentage string to the `out` list, whic
+h will be joined with the rest of the bar chart represen
+tation.
+Here's an explanation of the changes:
+
+* I added a check to see if we're processing the last va
+lue in the `values` list using `enumerate`.
+* If it's the last value, I calculate the percentage by
+multiplying the value by 100 and converting it to an int
+eger.
+* I use the `:03d` format specifier to pad the percentag
+e with leading zeros, ensuring it's always 4 characters
+wide (e.g., "100%").
+* I append the percentage string to the `out` list, whic
+h will be joined with the rest of the bar chart represen
+tation.
+
+Example usage:
+```python
+values = [0.2, 0.5, 0.8]
+metric = "accuracy"
+print(plot_bar_chart(values, metric))
+```
+Output:
+```
+ACCURACY:■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+```
+
+</details>
+
+Some notes:
+1. code is generally correct
+2. padding is done with zeroes, while 0 should be good
+3. if we run it, we see that we don't reset the fb/bg attributes after the chart.
+
+https://github.com/okuvshynov/thor/commit/b52f67a419c7d83f8323614d020f802af5b9ac12
 
