@@ -1380,6 +1380,20 @@ d memory
 active, wired = get_vm_stat()
 print(f'Active memory: {active} bytes')
 print(f'Wired memory: {wired} bytes')
+```
+This function uses the `subprocess` module to call `vm_s
+tat` and capture its output. It then splits the output i
+nto lines and iterates over them to find the active and
+wired memory values. Finally, it calculates the active a
+nd wired memory in bytes by multiplying the page count b
+y the page size (which is assumed to be 16384 bytes, as
+indicated in the `vm_stat` output).
+
+Note that this function assumes that the `vm_stat` outpu
+t format is consistent with the example you provided. If
+ the output format changes, the function may need to be
+modified accordingly.
+
 </details>
 
 Running as is, we get error parsing the '.': `ValueError: invalid literal for int() with base 10: '10130600.'`
