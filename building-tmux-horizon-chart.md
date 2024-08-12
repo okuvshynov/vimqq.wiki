@@ -1321,6 +1321,7 @@ Let's pass the example output as context.
 <summary>Llama3 70B</summary>
 12:05 You: @llama Here's a code snippet:
 
+```
 {{{ ...
 % vm_stat
 Mach Virtual Memory Statistics: (page size of 16384 byte
@@ -1333,6 +1334,7 @@ Pages throttled:                              0.
 Pages wired down:                        176305.
 Pages purgeable:                           1879.
 }}}
+```
 
 Please write a python function which would call vm_stat
 and parse its output. We need to return active (in bytes
