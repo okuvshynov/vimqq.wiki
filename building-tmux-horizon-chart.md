@@ -1534,3 +1534,115 @@ Some notes:
 
 https://github.com/okuvshynov/thor/commit/b52f67a419c7d83f8323614d020f802af5b9ac12
 
+### 10. Multiple charts
+
+After using it for a day or so, here's the observation - if it is rotating, it is way too distracting. Sometimes I don't need it and it's ok to just hide it. At the same time, I'd rather see 2-3 short charts at the same time - we should have enough space.
+
+Let's do the following:
+1. allow multiple charts on the same screen. Rather than using path in the URL use URL params to request multiple metrics (e.g. gpu,rss,wired)
+2. try changing colors to keep default green background
+3. get 1 character titles.
+
+I tagged wrong bot here, but as that bot was turned off it was directed to mistral large anyway.
+
+```
+:'<,'>QQ -ns @llama rather than picking metric based on path, expect some parameters which would allow multiple metrics to be processed. call plot_bar_chart for each and concat
+```
+
+<details>
+<summary>Mistral:</summary>
+13:42 You: @mistral Here's a code snippet:
+
++-- 16 lines: ...----------------------------------------------------------
+
+@llama rather than picking metric based on path, expect some parameters whi
+ch would allow multiple metrics to be processed. call plot_bar_chart for ea
+ch and concat
+13:42 mistral:  Certainly! To modify the `PowerMetricsHandler` to handle mu
+ltiple metrics based on query parameters, you can parse the query parameter
+s from the URL and process each metric accordingly. Here's how you can do i
+t:
+
+1. Parse the query parameters to get the list of metrics.
+2. Process each metric and generate the corresponding bar chart.
+3. Concatenate the results and send them as the response.
+
+Here's the updated code:
+
+```python
+from http.server import BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+# Assuming measurements and lock are defined elsewhere
+measurements = {}
+lock = None
+
+def plot_bar_chart(data, metric):
+    # Dummy implementation of plot_bar_chart
+    return f"Bar chart for {metric}: {data}"
+
+# HTTP request handler
+class PowerMetricsHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        parsed_path = urlparse(self.path)
+        query_params = parse_qs(parsed_path.query)
+
+        metrics = query_params.get('metric', [])
+        if not metrics:
+            self.send_response(400)
+            self.end_headers()
+            self.wfile.write(b"No metrics specified")
+            return
+
+        results = []
+        for metric in metrics:
+            if metric not in measurements:
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(f"Metric {metric} not found".encode())
+                return
+            with lock:
+                data = measurements[metric][:]
+            results.append(plot_bar_chart(data, metric))
+
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write('
+'.join(results).encode())
+
+# Example usage
+if __name__ == "__main__":
+    from http.server import HTTPServer
+
+    server_address = ('', 8000)
+    httpd = HTTPServer(server_address, PowerMetricsHandler)
+    print("Starting server on port 8000")
+    httpd.serve_forever()
+```
+
+### Explanation:
+1. **Parsing Query Parameters**:
+   - `urlparse` and `parse_qs` from the `urllib.parse` module are used to p
+arse the query parameters from the URL.
+   - `query_params.get('metric', [])` retrieves the list of metrics from th
+e query parameters.
+
+2. **Processing Each Metric**:
+   - The code iterates over each metric specified in the query parameters.
+   - For each metric, it checks if the metric exists in the `measurements`
+dictionary.
+   - If the metric is found, it retrieves the data and generates the bar ch
+art using `plot_bar_chart`.
+
+3. **Concatenating Results**:
+   - The results of each `plot_bar_chart` call are concatenated into a sing
+le string with newline characters separating them.
+   - The concatenated results are sent as the response.
+
+This approach allows the handler to process multiple metrics specified in t
+he query parameters and return the combined results.
+</details>
+
+We'll copy request handling part and make a few more modifications. We also need to change the way we issue queries. Let's just hardcode GPU, RSS and wired memory for now.
+
+https://github.com/okuvshynov/thor/commit/1a014793b09d0131a69a64f7c9f56fd62b6ca418
