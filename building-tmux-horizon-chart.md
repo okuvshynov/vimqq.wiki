@@ -15,7 +15,10 @@ Here's a sneak peak of both vimqq and the chart of GPU utilization we are going 
 
 See the chart in the bottom right corner as GPU is being used for warmup queries as we select context/type question.
 
-https://github.com/user-attachments/assets/ab28df5c-01af-4678-ae60-c3a85a4a9a38
+
+https://github.com/user-attachments/assets/f1fa79ad-10bb-4dc0-bf0e-a6478a217b32
+
+
 
 See that due to warmup we see the output of large llama70 model instantly.
 
