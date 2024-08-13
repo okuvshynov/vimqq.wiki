@@ -1646,3 +1646,13 @@ he query parameters and return the combined results.
 We'll copy request handling part and make a few more modifications. We also need to change the way we issue queries. Let's just hardcode GPU, RSS and wired memory for now.
 
 https://github.com/okuvshynov/thor/commit/1a014793b09d0131a69a64f7c9f56fd62b6ca418
+
+11. Refactor, lint and tests
+
+I've made several small changes without any AI help:
+* https://github.com/okuvshynov/thor/commit/f0ca78336f5222abaa7ac43c939b7d79d774dffd
+* https://github.com/okuvshynov/thor/commit/d15f12d3b055cba819de4f047bdb566cecf54bd2
+* https://github.com/okuvshynov/thor/commit/8535037acf47be763322a1b652ee5f34ff9b0219
+
+Now let's try refactor the code a little, add lint and unit tests.
+
