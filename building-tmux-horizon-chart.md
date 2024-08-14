@@ -1660,7 +1660,7 @@ I've made several small changes without any AI help:
 
 They were not hard and it would probably take me more time to explain what I want to achieve.
 
-12. long poll
+### 12. long poll
 
 After using this tool for a few days it became clear that refreshing bar like this is not very flexible and occasionally confusing. We have two processes - reading metrics with interval I1 and querying for updates with interval I2. Instead, to make it more predictable we can make it like this:
 1. We start long-polling and send current measurements in a request. 
