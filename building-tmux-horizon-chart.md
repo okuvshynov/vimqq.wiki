@@ -1650,7 +1650,7 @@ We'll copy request handling part and make a few more modifications. We also need
 
 https://github.com/okuvshynov/thor/commit/1a014793b09d0131a69a64f7c9f56fd62b6ca418
 
-11. Refactor, lint and tests
+11. non-AI changes
 
 I've made several small changes without any AI help:
 * https://github.com/okuvshynov/thor/commit/f0ca78336f5222abaa7ac43c939b7d79d774dffd
@@ -1658,5 +1658,11 @@ I've made several small changes without any AI help:
 * https://github.com/okuvshynov/thor/commit/8535037acf47be763322a1b652ee5f34ff9b0219
 * https://github.com/okuvshynov/thor/commit/ab7c1c27475dd2a095df85d872acba6c348025c0
 
-Now let's try refactor the code a little, add lint and unit tests.
+They were not hard and it would probably take me more time to explain what I want to achieve.
 
+12. long poll
+
+After using this tool for a few days it became clear that refreshing bar like this is not very flexible and occasionally confusing. We have two processes - reading metrics with interval I1 and querying for updates with interval I2. Instead, to make it more predictable we can make it like this:
+1. We start long-polling and send current measurements in a request. 
+2. As soon as the measurements on the service change (due to powermetrics update) we return new values
+3. Once that happens, we set the tmux status bar area values.
