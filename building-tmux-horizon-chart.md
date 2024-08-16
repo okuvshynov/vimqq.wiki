@@ -1666,3 +1666,5 @@ After using this tool for a few days it became clear that refreshing bar like th
 1. We start long-polling and send current measurements in a request. 
 2. As soon as the measurements on the service change (due to powermetrics update) we return new values
 3. Once that happens, we set the tmux status bar area values.
+
+**I'm making a pause in documenting everything in this level of details.**
